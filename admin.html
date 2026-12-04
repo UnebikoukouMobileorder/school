@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理者ページ</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-body">
+
+<div class="admin-container">
+    <h1>⚙️ 食堂 管理者ページ</h1>
+    <a href="index.html" class="back-link">← 注文画面を表示する</a>
+
+    <h2>📦 商品情報（名前・価格・画像・在庫）の設定</h2>
+    <div class="table-wrapper">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>プレビュー</th>
+                    <th>商品名・価格を変更</th>
+                    <th>商品画像を変更</th>
+                    <th>現在の在庫</th>
+                    <th>在庫数を直接設定</th>
+                    <th>在庫を追加</th>
+                </tr>
+            </thead>
+            <tbody id="adminProductsBody"></tbody>
+        </table>
+    </div>
+
+    <h2>📋 本日の予約一覧 (<span id="orderCount">0</span> 件)</h2>
+    <div class="table-wrapper">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>予約日時</th>
+                    <th>受付番号</th>
+                    <th>生徒情報</th>
+                    <th>生徒証画像</th>
+                    <th>注文内容</th>
+                    <th>合計金額</th>
+                    <th>状態</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="adminOrdersBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const STORAGE_PRODUCTS = "canteen_products_v1";
+const STORAGE_ORDERS = "canteen_orders_v1";
+
+function getProducts() {
+    const saved = localStorage.getItem(STORAGE_PRODUCTS);
+    if (saved) return JSON.parse(saved);
+    const defaults = [
+        { id: "1", name: "カレーライス", price: 450, emoji: "🍛", stock: 5, imageUrl: "" },
+        { id: "2", name: "ラーメン", price: 400, emoji: "🍜", stock: 5, imageUrl: "" },
+        { id: "3", name: "からあげ定食", price: 550, emoji: "🍗", stock: 10, imageUrl: "" }
+    ];
+    localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(defaults));
+    return defaults;
+}
+
+function saveProducts(products) {
+    localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(products));
+}
+
+function getOrders() {
+    const saved = localStorage.getItem(STORAGE_ORDERS);
+    return saved ? JSON.parse(saved) : [];
+}
+
+function saveOrders(orders) {
+    localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+}
+
+function compressImage(file, maxWidth = 450) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement("canvas");
+                let w = img.width, h = img.height;
+                if (w > maxWidth) {
+                    h = Math.round((h * maxWidth) / w);
+                    w = maxWidth;
+                }
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL("image/jpeg", 0.7));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+function renderAdmin() {
+    const products = getProducts();
+    const prodBody = document.getElementById("adminProductsBody");
+    prodBody.innerHTML = "";
+
+    products.forEach(p => {
+        const thumbHtml = p.imageUrl
+            ? `<img src="${p.imageUrl}" alt="${p.name}" class="prod-thumb">`
+            : `<span style="font-size: 28px;">${p.emoji || "🍽️"}</span>`;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+            <td style="text-align: center;">${thumbHtml}</td>
+            <td>
+                <div class="inline-form">
+                    <input type="text" id="name_${p.id}" value="${p.name}" class="name-input" placeholder="商品名">
+                    <input type="number" id="price_${p.id}" value="${p.price}" min="0" class="price-input" placeholder="価格">円
+                    <button type="button" class="info-btn" onclick="updateInfo('${p.id}')">保存</button>
+                </div>
+            </td>
+            <td>
+                <div class="inline-form">
+                    <input type="file" id="img_${p.id}" accept="image/*" class="file-input-small">
+                    <button type="button" class="img-btn" onclick="updateImg('${p.id}')">更新</button>
+                </div>
+            </td>
+            <td><strong>${p.stock}</strong> 食</td>
+            <td>
+                <div class="inline-form">
+                    <input type="number" id="set_${p.id}" value="${p.stock}" min="0" class="stock-input">
+                    <button type="button" class="set-btn" onclick="setStock('${p.id}')">設定</button>
+                </div>
+            </td>
+            <td>
+                <div class="inline-form">
+                    <input type="number" id="add_${p.id}" value="5" min="1" class="stock-input">
+                    <button type="button" class="add-btn" onclick="addStock('${p.id}')">＋追加</button>
+                </div>
+            </td>
+        `;
+        prodBody.appendChild(tr);
+    });
+
+    const orders = getOrders();
+    document.getElementById("orderCount").textContent = orders.length;
+    const orderBody = document.getElementById("adminOrdersBody");
+
+    if (orders.length === 0) {
+        orderBody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#777;">現在、予約はありません。</td></tr>`;
+        return;
+    }
+
+    orderBody.innerHTML = "";
+    orders.forEach(o => {
+        const isServed = o.status === "提供済み";
+        const itemsHtml = (o.items || []).map(i => `<span class="item-tag">${i.emoji || ""} ${i.name}</span>`).join("");
+
+        const tr = document.createElement("tr");
+        if (isServed) tr.className = "row-served";
+        tr.innerHTML = `
+            <td>${o.createdAt}</td>
+            <td><strong>#${o.reservationNumber}</strong></td>
+            <td>${o.grade} ${o.className} ${o.number}番<br><strong>${o.name}</strong></td>
+            <td>${o.imageUrl ? `<img src="${o.imageUrl}" alt="生徒証" class="student-img">` : "なし"}</td>
+            <td>${itemsHtml}</td>
+            <td>¥${(o.total || 0).toLocaleString()}</td>
+            <td>
+                ${isServed
+                    ? `<span class="status-served">✅ 提供済み</span>`
+                    : `<span class="status-pending">⏳ 未提供</span>`}
+            </td>
+            <td>
+                ${!isServed
+                    ? `<button type="button" class="serve-btn" onclick="completeOrder('${o.id}', '#${o.reservationNumber} ${o.name}')">提供完了</button>`
+                    : `<span style="color:#aaa; font-size:12px;">完了</span>`}
+            </td>
+        `;
+        orderBody.appendChild(tr);
+    });
+}
+
+window.updateInfo = (id) => {
+    const products = getProducts();
+    const p = products.find(item => item.id === id);
+    const newName = document.getElementById(`name_${id}`).value.trim();
+    const newPrice = Math.max(0, parseInt(document.getElementById(`price_${id}`).value) || 0);
+    if (!newName) return alert("商品名を入力してください");
+    p.name = newName;
+    p.price = newPrice;
+    saveProducts(products);
+    renderAdmin();
+    alert(`「${newName}」（¥${newPrice.toLocaleString()}）に更新しました`);
+};
+
+window.updateImg = async (id) => {
+    const fileInput = document.getElementById(`img_${id}`);
+    if (!fileInput.files || fileInput.files.length === 0) return alert("画像ファイルを選択してください");
+    const products = getProducts();
+    const p = products.find(item => item.id === id);
+    p.imageUrl = await compressImage(fileInput.files[0], 450);
+    saveProducts(products);
+    renderAdmin();
+    alert("商品画像を更新しました");
+};
+
+window.setStock = (id) => {
+    const products = getProducts();
+    const p = products.find(item => item.id === id);
+    const newStock = Math.max(0, parseInt(document.getElementById(`set_${id}`).value) || 0);
+    p.stock = newStock;
+    saveProducts(products);
+    renderAdmin();
+    alert(`在庫を ${newStock} 食に設定しました`);
+};
+
+window.addStock = (id) => {
+    const products = getProducts();
+    const p = products.find(item => item.id === id);
+    const addVal = parseInt(document.getElementById(`add_${id}`).value) || 0;
+    if (addVal <= 0) return;
+    p.stock += addVal;
+    saveProducts(products);
+    renderAdmin();
+    alert("在庫を補充しました");
+};
+
+window.completeOrder = (orderId, info) => {
+    if (!confirm(`${info} 様の商品を「提供済み」にしますか？`)) return;
+    const orders = getOrders();
+    const target = orders.find(o => o.id === orderId);
+    if (target) target.status = "提供済み";
+    saveOrders(orders);
+    renderAdmin();
+};
+
+renderAdmin();
+</script>
+</body>
+</html>

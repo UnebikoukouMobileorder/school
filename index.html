@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>食堂予約システム</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+<div class="container">
+
+    <!-- 1. 注文入力画面 -->
+    <div id="pageHome">
+        <h1>🍴 食堂予約システム</h1>
+        <p class="subtitle">情報を入力し、生徒証画像を添付して商品を選択してください。</p>
+
+        <form id="orderForm">
+            <div class="student-info">
+                <div class="input-box">
+                    <label for="name">氏名<span class="required">※必須</span></label>
+                    <input type="text" id="name" placeholder="例：山田 太郎" required>
+                </div>
+                <div class="input-box">
+                    <label for="grade">学年<span class="required">※必須</span></label>
+                    <select id="grade" required>
+                        <option value="">選択してください</option>
+                        <option value="1年">1年</option>
+                        <option value="2年">2年</option>
+                        <option value="3年">3年</option>
+                    </select>
+                </div>
+                <div class="input-box">
+                    <label for="class_name">クラス<span class="required">※必須</span></label>
+                    <select id="class_name" required>
+                        <option value="">選択してください</option>
+                        <option value="1組">1組</option>
+                        <option value="2組">2組</option>
+                        <option value="3組">3組</option>
+                        <option value="4組">4組</option>
+                        <option value="5組">5組</option>
+                        <option value="6組">6組</option>
+                        <option value="7組">7組</option>
+                        <option value="8組">8組</option>
+                        <option value="9組">9組</option>
+                    </select>
+                </div>
+                <div class="input-box">
+                    <label for="number">出席番号<span class="required">※必須</span></label>
+                    <input type="number" id="number" min="1" max="99" placeholder="例：12" required>
+                </div>
+                <div class="input-box" style="grid-column: span 2;">
+                    <label for="student_card">生徒証の画像添付<span class="required">※必須</span></label>
+                    <input type="file" id="student_card" accept="image/*" required>
+                </div>
+            </div>
+
+            <h2>商品を選択してください</h2>
+            <div class="products" id="productList"></div>
+
+            <div class="live-total-box">
+                選択中商品の合計支払金額: <span class="live-total-amount">¥<span id="liveTotal">0</span></span>
+            </div>
+
+            <div class="button-area">
+                <button type="submit">料金を確認する</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- 2. 予約内容の確認画面 -->
+    <div id="pageConfirm" style="display: none;">
+        <h1>📝 予約内容の確認</h1>
+        <div class="confirm-box">
+            <h2>お客様情報</h2>
+            <div class="customer-box">
+                <div class="customer-row"><span class="customer-label">氏名</span><span class="customer-value" id="confName"></span></div>
+                <div class="customer-row"><span class="customer-label">学年</span><span class="customer-value" id="confGrade"></span></div>
+                <div class="customer-row"><span class="customer-label">クラス</span><span class="customer-value" id="confClass"></span></div>
+                <div class="customer-row"><span class="customer-label">出席番号</span><span class="customer-value" id="confNumber"></span></div>
+                <div class="customer-row"><span class="customer-label">生徒証画像</span><span class="customer-value">添付済み</span></div>
+            </div>
+
+            <h2>注文商品</h2>
+            <div id="confItems"></div>
+
+            <div class="total">合計金額： ¥<span id="confTotal"></span></div>
+        </div>
+
+        <div class="button-area">
+            <button type="button" class="back-button" id="btnBack">戻って変更する</button>
+            <button type="button" id="btnSubmitOrder">予約を確定する</button>
+        </div>
+    </div>
+
+    <!-- 3. 予約完了・受取票画面 -->
+    <div id="pageComplete" style="display: none;">
+        <div class="complete">
+            <div style="font-size: 50px; margin-bottom: 5px;">✅</div>
+            <h1 style="color: #27ae60; margin-bottom: 5px;">予約が完了しました</h1>
+            <p style="color: #666; margin-bottom: 15px;">受取時に下記の受取票（画像）をご提示ください。</p>
+
+            <div class="receipt-card" id="receiptCard">
+                <div class="receipt-header">
+                    <div class="receipt-title">🍴 食堂商品受取票</div>
+                    <div class="receipt-date" id="recDate"></div>
+                </div>
+
+                <div class="reservation-badge">
+                    <div class="reservation-badge-label">受付番号</div>
+                    <div class="reservation-badge-num" id="recNumber"></div>
+                </div>
+
+                <div class="receipt-section-title">注文者情報</div>
+                <div class="receipt-student-box">
+                    <span id="recStudentMeta"></span>
+                    <strong id="recStudentName"></strong>
+                </div>
+
+                <div class="receipt-section-title">添付生徒証</div>
+                <div class="receipt-student-img-container">
+                    <img id="recStudentImg" class="receipt-student-img" alt="生徒証">
+                </div>
+
+                <div class="receipt-section-title">注文内容</div>
+                <table class="receipt-items-table">
+                    <thead>
+                        <tr>
+                            <th>商品名</th>
+                            <th class="price-col">金額</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recItemsBody"></tbody>
+                </table>
+
+                <div class="receipt-total-row">
+                    <span class="receipt-total-label">お支払い合計</span>
+                    <span class="receipt-total-val" id="recTotal"></span>
+                </div>
+            </div>
+
+            <div class="button-area">
+                <button type="button" class="download-button" id="btnDownload">📲 照会画像を保存する</button>
+                <button type="button" onclick="location.reload()">トップに戻る</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+const STORAGE_PRODUCTS = "canteen_products_v1";
+const STORAGE_ORDERS = "canteen_orders_v1";
+
+// 初期メニューの取得（未登録なら3品を自動作成）
+function getProducts() {
+    const saved = localStorage.getItem(STORAGE_PRODUCTS);
+    if (saved) return JSON.parse(saved);
+    const defaults = [
+        { id: "1", name: "カレーライス", price: 450, emoji: "🍛", stock: 5, imageUrl: "" },
+        { id: "2", name: "ラーメン", price: 400, emoji: "🍜", stock: 5, imageUrl: "" },
+        { id: "3", name: "からあげ定食", price: 550, emoji: "🍗", stock: 10, imageUrl: "" }
+    ];
+    localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(defaults));
+    return defaults;
+}
+
+function saveProducts(products) {
+    localStorage.setItem(STORAGE_PRODUCTS, JSON.stringify(products));
+}
+
+function getOrders() {
+    const saved = localStorage.getItem(STORAGE_ORDERS);
+    return saved ? JSON.parse(saved) : [];
+}
+
+function saveOrders(orders) {
+    localStorage.setItem(STORAGE_ORDERS, JSON.stringify(orders));
+}
+
+// 画像を軽量化してデータURLに変換
+function compressImage(file, maxWidth = 450) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement("canvas");
+                let w = img.width, h = img.height;
+                if (w > maxWidth) {
+                    h = Math.round((h * maxWidth) / w);
+                    w = maxWidth;
+                }
+                canvas.width = w;
+                canvas.height = h;
+                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL("image/jpeg", 0.65));
+            };
+            img.onerror = reject;
+            img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+    });
+}
+
+let pendingOrder = null;
+
+// 商品一覧の描画
+function renderProducts() {
+    const products = getProducts();
+    const container = document.getElementById("productList");
+    container.innerHTML = "";
+
+    products.forEach(p => {
+        const isSoldOut = p.stock <= 0;
+        const imgHtml = p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.name}">` : `${p.emoji || "🍽️"}`;
+        const div = document.createElement("div");
+        div.className = `product ${isSoldOut ? "sold-out" : ""}`;
+        div.innerHTML = `
+            <input type="checkbox" id="product${p.id}" value="${p.id}" data-price="${p.price}" class="product-checkbox" ${isSoldOut ? "disabled" : ""}>
+            <label for="product${p.id}">
+                <div class="product-image">${imgHtml}</div>
+                <div class="product-info">
+                    <div class="product-name">${p.name}</div>
+                    <div class="product-price">¥${p.price.toLocaleString()}</div>
+                    ${isSoldOut
+                        ? `<div class="sold-out-text">売り切れ</div>`
+                        : `<div class="select-text">□ 選択 (残${p.stock})</div>`
+                    }
+                </div>
+            </label>
+        `;
+        container.appendChild(div);
+    });
+
+    document.querySelectorAll(".product-checkbox").forEach(cb => {
+        cb.addEventListener("change", () => {
+            let total = 0;
+            document.querySelectorAll(".product-checkbox:checked").forEach(checked => {
+                total += parseInt(checked.dataset.price) || 0;
+            });
+            document.getElementById("liveTotal").textContent = total.toLocaleString();
+        });
+    });
+}
+
+// 確認画面へ移動
+document.getElementById("orderForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const checkedBoxes = Array.from(document.querySelectorAll(".product-checkbox:checked"));
+    const fileInput = document.getElementById("student_card");
+
+    if (checkedBoxes.length === 0) return alert("商品を1つ以上選択してください。");
+    if (!fileInput.files || fileInput.files.length === 0) return alert("生徒証画像を添付してください。");
+
+    const products = getProducts();
+    const selectedProducts = checkedBoxes.map(cb => products.find(p => p.id === cb.value));
+    const total = selectedProducts.reduce((sum, p) => sum + p.price, 0);
+
+    pendingOrder = {
+        name: document.getElementById("name").value.trim(),
+        grade: document.getElementById("grade").value,
+        className: document.getElementById("class_name").value,
+        number: document.getElementById("number").value.trim(),
+        file: fileInput.files[0],
+        selectedProducts,
+        total
+    };
+
+    document.getElementById("confName").textContent = pendingOrder.name;
+    document.getElementById("confGrade").textContent = pendingOrder.grade;
+    document.getElementById("confClass").textContent = pendingOrder.className;
+    document.getElementById("confNumber").textContent = `${pendingOrder.number}番`;
+    document.getElementById("confTotal").textContent = total.toLocaleString();
+
+    document.getElementById("confItems").innerHTML = selectedProducts.map(p => `
+        <div class="order-item">
+            <span>${p.emoji || ""} ${p.name}</span>
+            <span>¥${p.price.toLocaleString()}</span>
+        </div>
+    `).join("");
+
+    document.getElementById("pageHome").style.display = "none";
+    document.getElementById("pageConfirm").style.display = "block";
+    window.scrollTo(0, 0);
+});
+
+document.getElementById("btnBack").addEventListener("click", () => {
+    document.getElementById("pageConfirm").style.display = "none";
+    document.getElementById("pageHome").style.display = "block";
+});
+
+// 予約確定
+document.getElementById("btnSubmitOrder").addEventListener("click", async () => {
+    if (!confirm("予約を確定しますか？")) return;
+
+    const products = getProducts();
+    for (const item of pendingOrder.selectedProducts) {
+        const target = products.find(p => p.id === item.id);
+        if (!target || target.stock <= 0) {
+            alert(`「${item.name}」は売り切れました。`);
+            return;
+        }
+        target.stock -= 1;
+    }
+    saveProducts(products);
+
+    const imageUrl = await compressImage(pendingOrder.file, 450);
+    const reservationNumber = Math.floor(1000 + Math.random() * 9000);
+    const nowStr = new Date().toLocaleString("ja-JP", {
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit"
+    });
+
+    const orders = getOrders();
+    orders.unshift({
+        id: Date.now().toString(),
+        reservationNumber,
+        createdAt: nowStr,
+        name: pendingOrder.name,
+        grade: pendingOrder.grade,
+        className: pendingOrder.className,
+        number: pendingOrder.number,
+        imageUrl,
+        items: pendingOrder.selectedProducts.map(p => ({ name: p.name, price: p.price, emoji: p.emoji || "" })),
+        total: pendingOrder.total,
+        status: "未提供"
+    });
+    saveOrders(orders);
+
+    // 受取票表示
+    document.getElementById("recDate").textContent = `発行日時: ${nowStr}`;
+    document.getElementById("recNumber").textContent = `#${reservationNumber}`;
+    document.getElementById("recStudentMeta").textContent = `${pendingOrder.grade} ${pendingOrder.className} ${pendingOrder.number}番`;
+    document.getElementById("recStudentName").textContent = `${pendingOrder.name} 様`;
+    document.getElementById("recStudentImg").src = imageUrl;
+    document.getElementById("recTotal").textContent = `¥${pendingOrder.total.toLocaleString()}`;
+
+    document.getElementById("recItemsBody").innerHTML = pendingOrder.selectedProducts.map(p => `
+        <tr>
+            <td>${p.emoji || ""} ${p.name}</td>
+            <td class="price-col">¥${p.price.toLocaleString()}</td>
+        </tr>
+    `).join("");
+
+    document.getElementById("btnDownload").onclick = () => {
+        html2canvas(document.getElementById("receiptCard"), { scale: 2 }).then(canvas => {
+            const link = document.createElement("a");
+            link.download = `食堂予約票_#${reservationNumber}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        });
+    };
+
+    document.getElementById("pageConfirm").style.display = "none";
+    document.getElementById("pageComplete").style.display = "block";
+    window.scrollTo(0, 0);
+});
+
+renderProducts();
+</script>
+</body>
+</html>
