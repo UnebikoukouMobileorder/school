@@ -49,6 +49,12 @@
     </div>
 </div>
 
+<!-- 画像拡大表示用のモーダル -->
+<div id="imageModal" class="image-modal" onclick="closeImageModal()">
+    <span class="image-modal-close">&times;</span>
+    <img id="modalImage" src="" alt="拡大画像">
+</div>
+
 <script>
 const STORAGE_PRODUCTS = "canteen_products_v1";
 const STORAGE_ORDERS = "canteen_orders_v1";
@@ -103,6 +109,18 @@ function compressImage(file, maxWidth = 450) {
     });
 }
 
+// 画像拡大モーダルを開く・閉じる
+window.openImageModal = (src) => {
+    const modal = document.getElementById("imageModal");
+    const modalImg = document.getElementById("modalImage");
+    modalImg.src = src;
+    modal.style.display = "flex";
+};
+
+window.closeImageModal = () => {
+    document.getElementById("imageModal").style.display = "none";
+};
+
 function renderAdmin() {
     const products = getProducts();
     const prodBody = document.getElementById("adminProductsBody");
@@ -110,7 +128,7 @@ function renderAdmin() {
 
     products.forEach(p => {
         const thumbHtml = p.imageUrl
-            ? `<img src="${p.imageUrl}" alt="${p.name}" class="prod-thumb">`
+            ? `<img src="${p.imageUrl}" alt="${p.name}" class="prod-thumb" title="クリックで拡大" onclick="openImageModal(this.src)">`
             : `<span style="font-size: 28px;">${p.emoji || "🍽️"}</span>`;
 
         const tr = document.createElement("tr");
@@ -166,7 +184,7 @@ function renderAdmin() {
             <td>${o.createdAt}</td>
             <td><strong>#${o.reservationNumber}</strong></td>
             <td>${o.grade} ${o.className} ${o.number}番<br><strong>${o.name}</strong></td>
-            <td>${o.imageUrl ? `<img src="${o.imageUrl}" alt="生徒証" class="student-img">` : "なし"}</td>
+            <td>${o.imageUrl ? `<img src="${o.imageUrl}" alt="生徒証" class="student-img" title="クリックで拡大" onclick="openImageModal(this.src)">` : "なし"}</td>
             <td>${itemsHtml}</td>
             <td>¥${(o.total || 0).toLocaleString()}</td>
             <td>
